@@ -365,6 +365,10 @@ class DashboardPage(QWidget):
             self._workers.remove(worker)
         worker.deleteLater()
 
+        # 已登出或已因并发请求触发 401 失效时，丢弃后续残余回调，避免重复弹窗
+        if not self.token:
+            return
+
         if ok and code == 401:
             self.token = ""
             QMessageBox.warning(self, "登录失效", "Token 已过期或无效，请重新登录")
@@ -390,16 +394,22 @@ class DashboardPage(QWidget):
             return
 
         self._servers = data
-        self._update_summary_and_cards()
-        self.status_hint.setText("状态已同步 (每30秒自动刷新)")
-
-        # 默认或保持选中主机刷新历史趋势
         ips = [s.get("ip") for s in self._servers if s.get("ip")]
         if ips:
             if self.selected_ip not in ips:
                 self.selected_ip = ips[0]
-            self._render_cards()
+        else:
+            self.selected_ip = ""
+
+        self._update_summary_and_cards()
+        self.status_hint.setText("状态已同步 (每30秒自动刷新)")
+
+        # 默认或保持选中主机刷新历史趋势
+        if self.selected_ip:
             self.fetch_history(self.selected_ip)
+        else:
+            self._history_cache = []
+            self.chart.set_data([], self.active_metric)
 
     def _update_summary_and_cards(self):
         total = len(self._servers)

@@ -1,8 +1,8 @@
 #  Python_Practice_Script
 
-本项目收录了学习 Python 期间编写的 **35 个**实战脚本与项目，涵盖数据库应用、网络爬虫、多媒体处理、桌面 GUI、数据可视化、自动化运维、Web 应用以及 Web API 调用等多个领域。
+本项目收录了学习 Python 全栈与运维开发期间编写的实战脚本与完整项目，涵盖数据库应用、网络爬虫、多媒体处理、桌面 GUI（Tkinter / PyQt6）、数据可视化、自动化运维、Web 应用（Flask + Nginx + Gunicorn）以及前后端分离移动端（uni-app）等多个领域。
 
-所有代码均已在 **Python 3.12+** 环境下测试通过。
+所有 Python 代码均已在 **Python 3.12+** 环境下测试通过。
 
 ---
 
@@ -21,23 +21,37 @@ Python_Practice_Script/
 │   ├── qrcode_generator.py
 │   ├── word_cloud.py
 │   └── mc_server_query.py      #   Minecraft 服务器查询
-├── Server_Tool/                # 服务器运维工具（3 + ops_monitor 子项目）
+├── Server_Tool/                # 服务器运维工具与三端监控平台
 │   ├── remote_command.py
 │   ├── Process_and_System_Utilities.py
 │   ├── remote_monitor.py
-│   └── ops_monitor/            #   自动化运维监控平台（4）
-│       ├── db_helper.py        #     数据库模块（SQLite + MariaDB）
-│       ├── mail_alert.py       #     邮件告警模块
-│       ├── collector.py        #     后台定时采集与告警总控
-│       ├── app.py              #     Flask Web 监控看板
-│       ├── static/echarts.min.js
-│       └── templates/index.html#     监控仪表盘模板
+│   ├── ops_monitor/            #   自动化运维监控平台后端与 Web 门户
+│   │   ├── db_helper.py        #     数据库模块（SQLite + MariaDB + SSH 工具）
+│   │   ├── mail_alert.py       #     邮件告警模块
+│   │   ├── collector.py        #     后台定时采集与告警总控
+│   │   ├── app.py              #     Flask Web 看板 + RESTful API
+│   │   ├── ops_monitor.conf    #     Nginx 反向代理与动静分离配置
+│   │   ├── ops-collector.service
+│   │   ├── ops-web.service
+│   │   ├── static/echarts.min.js
+│   │   └── templates/          #     portal.html（门户）与 index.html（看板）
+│   ├── ops_uni-app/            #   掌上运维移动端 App（uni-app / Vue 3）
+│   │   ├── pages/              #     login / index / detail / mine 四页
+│   │   ├── utils/request.js    #     统一请求封装（Bearer Token / 401 拦截）
+│   │   ├── pages.json          #     多页面路由与 tabBar 配置
+│   │   └── manifest.json       #     应用打包配置
+│   └── ops_desktop/            #   PyQt6 桌面运维控制台
+│       ├── main.py             #     程序入口与暗黑 QSS / 页面切换
+│       ├── api_client.py       #     QThread 异步请求与本地网关配置
+│       ├── ui_login.py         #     登录与网关配置页面
+│       ├── ui_dashboard.py     #     集群监控、QPainter 趋势图与安全重启
+│       └── requirements.txt    #     桌面端独立精简依赖（PyQt6 + requests）
 ├── Web_Spider/                 # 网络爬虫（6）
 ├── music_tool/                 # 音乐处理工具（2）
 ├── Flask/                      # Web 应用（2）
 │   ├── demo/                   #   Flask 入门示例
 │   └── PythonMyAdmin/          #   迷你版 phpMyAdmin
-├── requirements.txt            # 项目依赖
+├── requirements.txt            # 主仓库与服务端项目依赖
 └── README.md
 ```
 
@@ -141,16 +155,47 @@ Python_Practice_Script/
 
 ##  ops_monitor — 自动化运维监控平台
 
-轻量级多主机定时巡检、服务自愈与 Web 可视化监控平台。通过 SSH 远程采集被监控主机的 CPU / 内存 / 磁盘占用率，自动检测并重启异常服务，监控数据持久化至 MariaDB，配置邮箱后实时推送告警邮件，Flask + pyecharts 提供浏览器监控看板。
+轻量级多主机定时巡检、服务自愈与三端统一监控后端。通过 SSH 远程采集被监控主机的 CPU / 内存 / 磁盘占用率，自动检测并重启异常服务，监控数据持久化至 MariaDB；配置邮箱后可推送告警邮件；Flask 提供门户主页、pyecharts 可视化看板以及带 Token 鉴权的 RESTful API，并支持 Nginx + Gunicorn + Systemd 生产级部署。
 
 | 文件 | 功能说明 | 核心技术 |
 |------|---------|---------:|
-| [`db_helper.py`](Server_Tool/ops_monitor/db_helper.py) | 数据库操作模块 —— SQLite 本地配置管理（主机列表增删查）+ PyMySQL 远程 MariaDB 入库（建库建表、写入状态、查询最新 / 历史记录） | `sqlite3` · `pymysql` |
+| [`db_helper.py`](Server_Tool/ops_monitor/db_helper.py) | 数据库与远程操作模块 —— SQLite 本地配置管理（主机/数据库增删查）+ PyMySQL 远程 MariaDB 入库（建库建表、写入状态、按主机/全局查询历史、定期清理）+ Paramiko SSH 命令封装 | `sqlite3` · `pymysql` · `paramiko` |
 | [`mail_alert.py`](Server_Tool/ops_monitor/mail_alert.py) | 邮件告警模块 —— SMTP SSL（465 端口）发送告警邮件，未配置或发送失败时仅打印提示，不中断采集循环 | `smtplib` |
-| [`collector.py`](Server_Tool/ops_monitor/collector.py) | 后台定时采集与告警总控 —— 首次运行引导配置，30 秒间隔遍历所有主机，SSH 远程调用 psutil 采集指标，服务异常自动重启，超阈值（80%）触发邮件告警（邮箱未配置时仅打印提示） | `paramiko` · `psutil`（远端） |
-| [`app.py`](Server_Tool/ops_monitor/app.py) | Flask Web 监控看板（0.0.0.0:8080）—— 从 MariaDB 读取监控数据，pyecharts v2.x 生成资源柱状图与 CPU 趋势折线图，30 秒自动刷新 | `flask` · `pyecharts` |
+| [`collector.py`](Server_Tool/ops_monitor/collector.py) | 后台定时采集与告警总控 —— 首次运行引导配置，30 秒间隔遍历所有主机，SSH 远程调用 psutil 采集指标，服务异常自动重启，超阈值（80%）触发带冷却期的邮件告警 | `paramiko` · `psutil`（远端） |
+| [`app.py`](Server_Tool/ops_monitor/app.py) | Flask Web 服务与 API 接口（0.0.0.0:8000）—— `/` 统一导航门户、`/ops` pyecharts 监控看板、`flask-cors` 跨域、`itsdangerous` 24h Token 鉴权、`/api/login`、`/api/status`、`/api/history/<ip>`、`/api/restart` | `flask` · `flask-cors` · `pyecharts` · `itsdangerous` |
+| [`ops_monitor.conf`](Server_Tool/ops_monitor/ops_monitor.conf) | Nginx 虚拟主机配置 —— 主域名动静分离与反向代理（`www.test.com`），以及博客（`blog.test.com`）、论坛（`bbs.test.com`）跨节点反向代理 | `Nginx` |
+| [`ops-collector.service`](Server_Tool/ops_monitor/ops-collector.service) / [`ops-web.service`](Server_Tool/ops_monitor/ops-web.service) | Systemd 进程守护单元文件 —— 分别管理 `collector.py` 后台巡检与 `gunicorn -w 4 -b 127.0.0.1:8000 app:app` 服务进程 | `Systemd` · `gunicorn` |
 
 **运行前提**：被监控主机均为 Ubuntu，已安装 `python3-psutil`；其中一台作为 MariaDB 数据库服务端存储监控数据。
+
+---
+
+##  ops_uni-app — 掌上运维移动端 App
+
+基于 **uni-app (Vue 3)** 构建的前后端分离移动应用，通过 `ops_monitor` 网关提供集群实时监控、单机近 20 次历史趋势与远程服务安全重启功能（使用 HBuilderX 运行调试与云打包）。
+
+| 文件 | 功能说明 | 核心技术 |
+|------|---------|---------|
+| [`pages/login/login.vue`](Server_Tool/ops_uni-app/pages/login/login.vue) | 管理员登录与网关配置页 —— 自动补全协议头并持久化网关地址、Token 与用户名 | `Vue 3` · `uni.request` |
+| [`pages/index/index.vue`](Server_Tool/ops_uni-app/pages/index/index.vue) | 集群监控首页（Tab 1）—— 登录态守卫、节点摘要统计、进度条（>80% 标红）、下拉刷新、跳转单机详情 | `uni-app` |
+| [`pages/detail/detail.vue`](Server_Tool/ops_uni-app/pages/detail/detail.vue) | 单机详情页 —— 纯 CSS 柱状图展示近 20 次 CPU / 内存 / 磁盘趋势（含 80% 警戒线）及服务安全重启 | `uni-app` · CSS 柱状图 |
+| [`pages/mine/mine.vue`](Server_Tool/ops_uni-app/pages/mine/mine.vue) | 个人与设置页（Tab 2）—— 展示当前登录账号与网关，支持修改网关、清除本地缓存与安全退出 | `uni-app` |
+| [`utils/request.js`](Server_Tool/ops_uni-app/utils/request.js) | 统一网络请求封装 —— 自动注入网关与 `Authorization: Bearer <token>` 请求头，统一拦截 401 跳转登录页 | `Promise` · `uni.request` |
+| [`pages.json`](Server_Tool/ops_uni-app/pages.json) / [`manifest.json`](Server_Tool/ops_uni-app/manifest.json) | 路由与打包配置 —— 注册四页路由及底部 `tabBar`，开启 Android 明文 HTTP 请求配置（`usesCleartextTraffic`） | `uni-app` |
+
+---
+
+##  ops_desktop — PyQt6 桌面运维控制台
+
+基于 **PyQt6 + Requests** 开发的跨平台 PC 桌面运维客户端，完全复用 `ops_monitor` 后端 API（不修改服务端代码），支持通过 PyInstaller 打包为独立桌面可执行程序。
+
+| 文件 | 功能说明 | 核心技术 |
+|------|---------|---------|
+| [`main.py`](Server_Tool/ops_desktop/main.py) | 程序主入口 —— 初始化 `QApplication` 与暗黑 QSS 主题，通过 `QStackedWidget` 切换登录页与控制台，管理 30 秒 `QTimer` 自动轮询 | `PyQt6` · `QSS` |
+| [`api_client.py`](Server_Tool/ops_desktop/api_client.py) | 异步网络与本地配置 —— `ApiWorker(QThread)` 信号回调防界面阻塞，自动注入 `Bearer Token`，将网关地址持久化至 `~/.ops_desktop.json` | `QThread` · `requests` |
+| [`ui_login.py`](Server_Tool/ops_desktop/ui_login.py) | 管理员登录视图 —— 自动回填与规范化网关地址、密码掩码输入、请求中防连点、登录后发射凭据信号 | `PyQt6` |
+| [`ui_dashboard.py`](Server_Tool/ops_desktop/ui_dashboard.py) | 监控主面板 —— 节点汇总统计与卡片列表（>80% 进度条变红）、`QPainter` 自绘近 20 次趋势柱状图（含 80% 警戒线）、401 防重拦截与二次确认重启 | `PyQt6` · `QPainter` |
+| [`requirements.txt`](Server_Tool/ops_desktop/requirements.txt) | 桌面端独立精简依赖清单 —— 仅包含 `PyQt6` 与 `requests`，避免打包引入主仓库重型库 | `pip` |
 
 ---
 
@@ -161,12 +206,20 @@ Python_Practice_Script/
 - Python **3.12+**
 - 部分脚本需要额外服务：MySQL（`bank_os_mysql.py` / `campus_network_mysql.py`）、SQL Server（`bank_os_sqlserver.py` / `campus_network_sqlserver.py`）、MySQL 或 MariaDB（`PythonMyAdmin`）、FFmpeg（`music_manager.py`）
 - `Server_Tool/remote_monitor.py` 要求远端 Linux 主机安装 `python3-psutil`，并允许通过 `sudo systemctl` 重启被监控服务
-- `ops_monitor` 项目要求：远端 Ubuntu 主机安装 `python3-psutil`，一台 MariaDB 服务端（3306 端口），控制端安装 `paramiko` / `pymysql` / `flask` / `pyecharts`
+- `ops_monitor` 项目要求：远端 Ubuntu 主机安装 `python3-psutil`，一台 MariaDB 服务端（3306 端口），控制端安装根 `requirements.txt` 中的 `paramiko` / `pymysql` / `flask` / `flask-cors` / `pyecharts` / `gunicorn`
+- `ops_uni-app` 需使用 **HBuilderX** 打开项目运行调试或云打包
+- `ops_desktop` 建议在独立纯净虚拟环境中安装 `Server_Tool/ops_desktop/requirements.txt` 运行及打包
 - `SQL/SQLlite/todo_list.py` 与 `SQL/SQLlite/sqlite3_demo.py` 使用内置 `sqlite3`，无需安装任何数据库服务
 
 ### 安装依赖
 
 ```bash
+# 1. 主仓库及服务端 / 爬虫 / 练习脚本依赖
+pip install -r requirements.txt
+
+# 2. 桌面端 ops_desktop 独立虚拟环境（推荐与大仓库隔离，便于 PyInstaller 瘦身打包）
+cd Server_Tool/ops_desktop
+python -m venv .venv_pack
 pip install -r requirements.txt
 ```
 
@@ -200,11 +253,14 @@ python Flask/PythonMyAdmin/app.py
 # 启动运维监控平台 (首次运行会引导配置, 之后每 30 秒自动巡检)
 python Server_Tool/ops_monitor/collector.py
 
-# 启动监控看板 (访问 http://127.0.0.1:8080)
+# 启动监控看板与 API（开发环境访问 http://127.0.0.1:8000/ops，生产环境推荐使用 Gunicorn + Nginx）
 python Server_Tool/ops_monitor/app.py
+
+# 启动 PyQt6 桌面运维控制台（需在已安装 PyQt6 与 requests 的环境中运行）
+python Server_Tool/ops_desktop/main.py
 ```
 
-> `Flask/demo`、`Flask/PythonMyAdmin` 都使用 5000 端口，不能同时运行；`Server_Tool/ops_monitor/app.py` 使用 8080 端口，可与前两者并行。
+> `Flask/demo`、`Flask/PythonMyAdmin` 都使用 5000 端口，不能同时运行；`Server_Tool/ops_monitor/app.py` 使用 8000 端口，可与前两者并行。
 
 ---
 
@@ -216,10 +272,10 @@ python Server_Tool/ops_monitor/app.py
 | 网络请求 | `requests` |
 | 数据展示 | `prettytable` · `xlwt` |
 | 多媒体 | `mutagen` |
-| 桌面 GUI | `qrcode` · `Pillow` |
+| 桌面 GUI | `qrcode` · `Pillow` · `PyQt6`（独立列于 `Server_Tool/ops_desktop/requirements.txt`） |
 | 数据可视化 | `matplotlib` · `jieba` · `wordcloud` · `pyecharts` |
 | 系统运维 | `paramiko` · `psutil` |
-| Web 框架 | `flask` |
+| Web 框架与部署 | `flask` · `flask-cors` · `itsdangerous`（随 Flask 安装） · `gunicorn` |
 | 可选 | `curl_cffi`（B站反爬降级备选） |
 
 ---
