@@ -15,12 +15,13 @@ Python_Practice_Script/
 │   ├── MySQL/                  #   pymysql
 │   ├── SQLlite/                #   sqlite3
 │   └── SQL Server/             #   pyodbc
-├── Tool/                       # 实用工具箱（5）
+├── Tool/                       # 实用工具箱（6）
 │   ├── train_ticket_query.py
 │   ├── weather_line_chart.py
 │   ├── qrcode_generator.py
 │   ├── word_cloud.py
-│   └── mc_server_query.py      #   Minecraft 服务器查询
+│   ├── mc_server_query.py      #   Minecraft 服务器查询
+│   └── extract_assets.py       #   Minecraft 跨版本素材提取
 ├── Server_Tool/                # 服务器运维工具与三端监控平台
 │   ├── remote_command.py
 │   ├── Process_and_System_Utilities.py
@@ -105,6 +106,7 @@ Python_Practice_Script/
 | [`qrcode_generator.py`](Tool/qrcode_generator.py) | Tkinter 图形化二维码生成器 —— 即时预览与自动保存 PNG | `tkinter` · `qrcode` · `Pillow` |
 | [`word_cloud.py`](Tool/word_cloud.py) | 中文人名词云图生成 —— jieba 词性标注提取人名，Tkinter 弹窗展示 | `jieba` · `wordcloud` · `tkinter` |
 | [`mc_server_query.py`](Tool/mc_server_query.py) | Minecraft 服务器状态查询 + IP 地理位置追踪 —— 查询在线人数、版本、MOTD 与归属地 | `requests` |
+| [`extract_assets.py`](Tool/extract_assets.py) | Minecraft 跨版本素材提取工具 —— 兼容 MC 1.7.x ~ 26.x+，自动扫描 `.jar` 与 `assets` 索引，支持 `--search` 免解压检索、`--pick`/`--pick-sound` 通配符直提与裁剪/着色/精灵表后处理、`--manifest` 清单批处理（实体拼合、UI 兼容、音效导出与 WAV 兜底）及 `--json` 自动化输出 | `Pillow` · `zipfile` · `wave` · `argparse` |
 
 ---
 
@@ -209,6 +211,7 @@ Python_Practice_Script/
 - `ops_monitor` 项目要求：远端 Ubuntu 主机安装 `python3-psutil`，一台 MariaDB 服务端（3306 端口），控制端安装根 `requirements.txt` 中的 `paramiko` / `pymysql` / `flask` / `flask-cors` / `pyecharts` / `gunicorn`
 - `ops_uni-app` 需使用 **HBuilderX** 打开项目运行调试或云打包
 - `ops_desktop` 建议在独立纯净虚拟环境中安装 `Server_Tool/ops_desktop/requirements.txt` 运行及打包
+- `Tool/extract_assets.py` 需本地存在 Minecraft 客户端 `.jar` 与 `assets` 资源目录（默认扫描工作区与 `%APPDATA%/.minecraft`，也可用 `--jar` / `--scan-dir` / `--assets-dir` 指定）；当前仓库未随附 `Tool/manifests/` 预设清单，建议配合 `--search`、`--pick` / `--pick-sound` 或通过 `--manifest <JSON路径>` 使用
 - `SQL/SQLlite/todo_list.py` 与 `SQL/SQLlite/sqlite3_demo.py` 使用内置 `sqlite3`，无需安装任何数据库服务
 
 ### 安装依赖
@@ -231,6 +234,10 @@ python Web_Spider/Bing_wallpaper.py
 
 # 查询火车票余票
 python Tool/train_ticket_query.py
+
+# 扫描本地 Minecraft 版本并按需检索 / 提取素材
+python Tool/extract_assets.py --list
+python Tool/extract_assets.py --version 1.21.11 --search "item:*sword*" --json
 
 # 生成 7 日气温趋势图
 python Tool/weather_line_chart.py
@@ -272,7 +279,7 @@ python Server_Tool/ops_desktop/main.py
 | 网络请求 | `requests` |
 | 数据展示 | `prettytable` · `xlwt` |
 | 多媒体 | `mutagen` |
-| 桌面 GUI | `qrcode` · `Pillow` · `PyQt6`（独立列于 `Server_Tool/ops_desktop/requirements.txt`） |
+| 桌面 GUI / 图像 | `qrcode` · `Pillow`（亦用于 MC 素材后处理） · `PyQt6`（独立列于 `Server_Tool/ops_desktop/requirements.txt`） |
 | 数据可视化 | `matplotlib` · `jieba` · `wordcloud` · `pyecharts` |
 | 系统运维 | `paramiko` · `psutil` |
 | Web 框架与部署 | `flask` · `flask-cors` · `itsdangerous`（随 Flask 安装） · `gunicorn` |
